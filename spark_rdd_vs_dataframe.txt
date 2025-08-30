@@ -1,0 +1,65 @@
+Spark File Reading - RDD vs DataFrame
+
+1. Reading Plain Text Files (robot.txt)
+---------------------------------------
+RDD:
+    rdd = spark.sparkContext.textFile("s3://bucket/raw/robot.txt")
+    -> Output: array of strings, each line is one string
+    -> No schema, completely raw text
+
+DataFrame:
+    df = spark.read.text("s3://bucket/raw/robot.txt")
+    -> Output: DataFrame with 1 column "value", each row = one line
+
+2. Reading CSV Files
+---------------------
+RDD:
+    rdd = spark.sparkContext.textFile("s3://bucket/raw/sales.csv")
+    header = rdd.first()
+    data = rdd.filter(lambda row: row != header).map(lambda row: row.split(","))
+    -> You must split manually by comma, handle headers and data types yourself
+
+DataFrame:
+    df = spark.read.option("header", True).csv("s3://bucket/raw/sales.csv")
+    -> Spark infers schema or you can define it
+    -> Columns and types handled automatically
+
+3. Reading JSON Files
+----------------------
+RDD:
+    import json
+    rdd = spark.sparkContext.textFile("s3://bucket/raw/logs.json")
+    parsed = rdd.map(lambda line: json.loads(line))
+    -> Reads JSON as raw strings first
+    -> Must parse each line manually, still no schema
+
+DataFrame:
+    df = spark.read.json("s3://bucket/raw/logs.json")
+    -> Spark automatically parses JSON into schema
+    -> Handles nested JSON with structs and arrays
+
+4. Key Differences
+-------------------
+- Text Files:
+    RDD = raw strings, manual parsing
+    DataFrame = 1 column "value"
+- CSV:
+    RDD = split manually by comma
+    DataFrame = schema, headers auto-handled
+- JSON:
+    RDD = raw strings -> manual json.loads
+    DataFrame = auto schema inference and optimization
+
+5. Real AWS Glue Context
+-------------------------
+- Text files (robot.txt, raw logs) -> read with RDD or spark.read.text(), parse into columns
+- CSV/JSON -> use DataFrames, schema inferred and registered in Glue Catalog
+- Production ETL best practice:
+    * Text -> parse -> DataFrame -> write Parquet
+    * CSV/JSON -> DataFrame -> transform -> write Parquet/ORC
+
+Takeaway:
+---------
+- Spark can read any text format (txt, csv, json, parquet).
+- RDD always gives you raw strings (no schema, manual parsing).
+- DataFrames handle schema automatically, give optimizations, and are the preferred choice in AWS Glue pipelines.
